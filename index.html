@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Amigo Secreto</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; background: #0f172a; color: #f8fafc; margin: 0; padding: 20px; }
+    .card { max-width: 540px; margin: 0 auto; background: #1e293b; border-radius: 16px; padding: 22px; box-shadow: 0 10px 30px rgba(0,0,0,.35); }
+    h1 { margin: 0 0 8px; font-size: 1.45rem; }
+    p.sub { color: #cbd5e1; margin: 0 0 14px; font-size: .95rem; }
+    .badge { display: inline-block; background: rgba(34,197,94,.16); border: 1px solid rgba(74,222,128,.45); color: #86efac; padding: 6px 12px; border-radius: 999px; font-size: .88rem; font-weight: 700; margin-bottom: 14px; }
+    button { background: #22c55e; color: #052e16; border: 0; border-radius: 10px; padding: 10px 14px; font-weight: 700; cursor: pointer; font-size: .95rem; }
+    button:active { transform: scale(0.98); }
+    button.sec { background: #334155; color: #f8fafc; }
+    .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; background: #0f172a; padding: 12px; border-radius: 10px; margin-bottom: 10px; }
+    .link { font-size: .78rem; color: #93c5fd; word-break: break-all; margin-top: 4px; }
+    .reveal { text-align: center; padding: 22px 10px; }
+    .target { font-size: 2rem; font-weight: 800; color: #4ade80; margin: 14px 0 8px; }
+    .hidden { display: none; }
+    .note { font-size: .85rem; color: #cbd5e1; margin-top: 12px; text-align: center; line-height: 1.45; }
+    .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #22c55e; color: #052e16; padding: 10px 18px; border-radius: 999px; font-weight: 700; font-size: .9rem; opacity: 0; transition: opacity .25s; pointer-events: none; }
+    .toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <div class="card" id="vista-jugador">
+    <h1>🎁 Tu Amigo Secreto</h1>
+    <div class="badge">Presupuesto: hasta $5</div>
+    <p class="sub" id="saludo">Abre tu enlace privado para ver a quién te tocó.</p>
+    <div class="reveal">
+      <button id="btn-ver">Mostrar mi amigo secreto</button>
+      <div class="target hidden" id="resultado"></div>
+      <p class="note hidden" id="aviso">¡Shhh! No le digas a nadie 😉<br>Recuerda: el regalo es de <strong>hasta $5</strong>.</p>
+    </div>
+  </div>
+
+  <div class="card hidden" id="vista-admin">
+    <h1>🎄 Panel del organizador (9 personas)</h1>
+    <div class="badge">Regla: regalo hasta $5</div>
+    <p class="sub">Nadie se repite ni se saca a sí mismo. Envía cada enlace <strong>por privado</strong> en WhatsApp.</p>
+    <div style="display:flex; gap:8px; margin-bottom:14px; flex-wrap:wrap;">
+      <button id="btn-sortear">Sortear de nuevo</button>
+      <button class="sec" id="btn-copiar-todo">Copiar lista completa</button>
+    </div>
+    <div id="lista"></div>
+  </div>
+
+  <div class="toast" id="toast">¡Copiado!</div>
+
+  <script>
+    const PARTICIPANTES = [
+      "Luis Eduardo",
+      "Samuel Quivera",
+      "Susej Flores",
+      "Yines Rojas",
+      "Luis Rojas",
+      "Deisbet Pacheco",
+      "Jesús Flores",
+      "Wilmer Núñez",
+      "Zadkiel Quivera"
+    ];
+    const PRESUPUESTO = "hasta $5";
+
+    function showToast(msg) {
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.classList.add("show");
+      setTimeout(() => t.classList.remove("show"), 1800);
+    }
+
+    function shuffle(arr) {
+      const a = [...arr];
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+
+    function crearCiclo(names) {
+      const orden = shuffle(names);
+      const pares = {};
+      for (let i = 0; i < orden.length; i++) {
+        pares[orden[i]] = orden[(i + 1) % orden.length];
+      }
+      return pares;
+    }
+
+    function encodeToken(obj) {
+      return btoa(unescape(encodeURIComponent(JSON.stringify(obj))));
+    }
+
+    function decodeToken(str) {
+      return JSON.parse(decodeURIComponent(escape(atob(str))));
+    }
+
+    const hash = location.hash.replace(/^#/, "");
+    if (hash.startsWith("p=")) {
+      try {
+        const data = decodeToken(hash.slice(2));
+        document.getElementById("saludo").textContent = `Hola ${data.yo}, toca el botón para revelar tu amigo secreto:`;
+        document.getElementById("btn-ver").addEventListener("click", () => {
+          const res = document.getElementById("resultado");
+          res.textContent = data.amigo;
+          res.classList.remove("hidden");
+          document.getElementById("aviso").classList.remove("hidden");
+          document.getElementById("btn-ver").classList.add("hidden");
+        });
+      } catch {
+        document.getElementById("saludo").textContent = "Enlace inválido o dañado.";
+      }
+    } else {
+      document.getElementById("vista-jugador").classList.add("hidden");
+      document.getElementById("vista-admin").classList.remove("hidden");
+      const lista = document.getElementById("lista");
+      let textos = [];
+
+      function render() {
+        const pares = crearCiclo(PARTICIPANTES);
+        const base = location.href.split("#")[0];
+        lista.innerHTML = "";
+        textos = [];
+
+        PARTICIPANTES.forEach((yo) => {
+          const token = encodeToken({ yo, amigo: pares[yo] });
+          const url = `${base}#p=${token}`;
+          const mensaje = `🎁 Tu Amigo Secreto (${PRESUPUESTO}): ${url}`;
+          textos.push(`${yo}: ${mensaje}`);
+
+          const div = document.createElement("div");
+          div.className = "row";
+          div.innerHTML = `<div><strong>${yo}</strong><div class="link">${url}</div></div>`;
+          const btn = document.createElement("button");
+          btn.className = "sec";
+          btn.textContent = "Copiar";
+          btn.onclick = () => {
+            navigator.clipboard?.writeText(mensaje);
+            showToast(`Mensaje de ${yo} copiado`);
+          };
+          div.appendChild(btn);
+          lista.appendChild(div);
+        });
+      }
+
+      document.getElementById("btn-sortear").onclick = () => {
+        render();
+        showToast("Nuevo sorteo generado");
+      };
+      document.getElementById("btn-copiar-todo").onclick = () => {
+        navigator.clipboard?.writeText(textos.join("\n"));
+        showToast("Lista de los 9 links copiada");
+      };
+      render();
+    }
+  </script>
+</body>
+</html>
